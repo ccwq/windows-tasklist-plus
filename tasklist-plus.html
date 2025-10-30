@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="zh">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>进程查询</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+    }
+
+    html,
+    body {
+      height: 100%;
+      min-height: var(--height, 520px);
+    }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      width: 100%;
+      max-width: 100vw;
+      height: 100%;
+      font-family: "Microsoft YaHei", "PingFang SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background-color: #f7f7f8;
+      color: #1f2024;
+      font-size: 14px;
+      display: flex;
+      justify-content: center;
+      align-items: stretch;
+      box-sizing: border-box;
+      overflow: hidden;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      body {
+        background-color: #1e1e1e;
+        color: #f5f5f5;
+      }
+
+      .process-search {
+        background-color: #2a2a2a;
+        border-color: #3a3a3a;
+      }
+
+      input {
+        background-color: #1c1c1c;
+        color: #f5f5f5;
+        border-color: #3a3a3a;
+      }
+    }
+
+    .process-search {
+      flex: 1;
+      width: 100%;
+      max-width: 100%;
+      min-width: 320px;
+      padding: 16px 18px;
+      background-color: #ffffff;
+      border: 1px solid #dcdcdc;
+      border-radius: 6px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.05);
+      display: flex;
+      flex-direction: column;
+      height: calc(100% - 32px);
+      min-height: calc(100% - 32px);
+      box-sizing: border-box;
+      overflow: hidden;
+    }
+
+    .process-search__intro {
+      margin: 0 0 10px 0;
+      line-height: 1.5;
+    }
+
+    .process-search__filters {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .process-search__filter {
+      flex: 1;
+      min-width: 260px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .process-search__filter input {
+      width: 100%;
+    }
+
+    .process-search__tools {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+      font-size: 13px;
+      color: #5a5a5a;
+    }
+
+    .process-search__slider {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .process-search__slider input[type="range"] {
+      flex: 1;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 6px;
+      font-weight: 500;
+    }
+
+    input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 4px 10px;
+      font-size: 14px;
+      height: 27px;
+      border: 1px solid #c2c3ca;
+      border-radius: 4px;
+      transition: border-color 0.2s ease;
+    }
+
+    input.loading {
+      background-image: linear-gradient(90deg, rgba(63, 106, 224, 0.25) 0%, rgba(63, 106, 224, 0.05) 50%, rgba(63, 106, 224, 0.25) 100%);
+      background-size: 200% 100%;
+      animation: input-loading 1.4s linear infinite;
+    }
+
+    input:focus {
+      outline: none;
+      border-color: #3f6ae0;
+      box-shadow: 0 0 0 2px rgba(63, 106, 224, 0.15);
+    }
+
+    .process-search__results {
+      margin-top: 16px;
+      border: 1px solid #dcdcdc;
+      border-radius: 4px;
+      padding: 12px;
+      height: 720px;
+      max-height: 720px;
+      overflow-y: auto;
+      background-color: rgba(0, 0, 0, 0.015);
+      font-size: 13px;
+      line-height: 1.2;
+    }
+
+    .process-search__summary {
+      margin: 0 0 12px 0;
+      font-weight: 600;
+      color: #3f6ae0;
+    }
+
+    .process-search__message {
+      margin: 0;
+      color: #999999;
+    }
+
+    .process-search__message--info {
+      color: #3f6ae0;
+      font-weight: 600;
+    }
+
+    .process-search__message--error {
+      color: #d14343;
+      font-weight: 600;
+    }
+
+    .process-search__item {
+      padding: 10px 0;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px 12px;
+      align-items: start;
+    }
+
+    .process-search__item:last-child {
+      border-bottom: none;
+    }
+
+    .process-search__field {
+      margin: 2px 0;
+      line-height: 1.45;
+      word-break: break-all;
+    }
+
+    .process-search__field-label {
+      font-weight: 600;
+      color: #444;
+      display: inline-block;
+      min-width: 88px;
+    }
+
+    .process-search__field--mono {
+      font-family: ui-monospace, SFMono-Regular, SFMono, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      white-space: pre-wrap;
+    }
+
+    .process-search__actions {
+      text-align: right;
+    }
+
+    .process-search__kill-button {
+      padding: 4px 8px;
+      font-size: 12px;
+      border: 1px solid #d14343;
+      border-radius: 4px;
+      background-color: #fff0f0;
+      color: #d14343;
+      cursor: pointer;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .process-search__kill-button:hover:not(:disabled) {
+      background-color: #d14343;
+      color: #ffffff;
+    }
+
+    .process-search__kill-button:disabled {
+      cursor: not-allowed;
+      opacity: 0.6;
+    }
+
+    @keyframes input-loading {
+      from {
+        background-position: 200% 0;
+      }
+
+      to {
+        background-position: -200% 0;
+      }
+    }
+
+    @media (max-width: 480px) {
+      body {
+        padding: 16px;
+      }
+
+      .process-search {
+        padding: 16px;
+        height: auto;
+        min-height: auto;
+      }
+
+      input {
+        font-size: 14px;
+      }
+
+      .process-search__field-label {
+        min-width: 76px;
+      }
+
+      .process-search__filter {
+        min-width: 100%;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="process-search">
+    <p class="process-search__intro">输入进程关键字后按回车执行查询，结果展示后可通过第二个输入框继续按照路径或命令行模糊过滤。</p>
+    <div class="process-search__filters">
+      <div class="process-search__filter">
+        <label for="primary-filter">第一次筛选（进程名模糊匹配）</label>
+        <input id="primary-filter" placeholder="如: chrome / node / conhost" autocomplete="off">
+      </div>
+      <div class="process-search__filter">
+        <label for="secondary-filter">二次筛选（路径 + 命令行）</label>
+        <input id="secondary-filter" placeholder="输入关键字进一步过滤结果" autocomplete="off" disabled>
+      </div>
+    </div>
+    <div class="process-search__tools">
+      <div class="process-search__slider">
+        <span>窗口高度</span>
+        <input type="range" id="height-slider" min="360" max="960" value="960">
+        <span id="height-value">960px</span>
+      </div>
+    </div>
+    <div id="results" class="process-search__results">
+      <p class="process-search__message process-search__message--empty">等待查询...</p>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const TARGET_WIDTH = 1440;
+      const TARGET_HEIGHT = 960;
+
+      setTimeout(()=>{
+        utools.setExpendHeight(TARGET_HEIGHT)
+      }, 0)
+
+      const hasWindow = typeof window !== "undefined";
+      const primaryInput = document.getElementById("primary-filter");
+      const secondaryInput = document.getElementById("secondary-filter");
+      const resultsBox = document.getElementById("results");
+      const heightSlider = document.getElementById("height-slider");
+      const heightValue = document.getElementById("height-value");
+      const quick = typeof quickcommand !== "undefined"
+        ? quickcommand
+        : (hasWindow && window.quickcommand ? window.quickcommand : null);
+      const utoolsApi = typeof utools !== "undefined" ? utools : null;
+
+      let cachedList = [];
+      let currentFilter = "";
+
+      primaryInput.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          triggerSearch();
+        }
+      });
+
+      secondaryInput.addEventListener("input", () => {
+        currentFilter = secondaryInput.value.trim().toLowerCase();
+        renderResults(applySecondaryFilter());
+      });
+
+        heightSlider.addEventListener("input", () => {
+          setWindowHeight(heightSlider.value);
+        });
+
+      async function triggerSearch() {
+        const keyword = primaryInput.value.trim();
+        if (!keyword) {
+          currentFilter = "";
+          secondaryInput.value = "";
+          secondaryInput.disabled = true;
+          cachedList = [];
+          renderMessage("empty", "请输入进程名关键词后再尝试查询。");
+          primaryInput.focus();
+          return;
+        }
+
+        togglePrimaryLoading(true);
+        secondaryInput.value = "";
+        secondaryInput.disabled = true;
+        cachedList = [];
+        currentFilter = "";
+        renderMessage("info", "正在查询，请稍候...");
+
+        try {
+          const response = await fetchProcesses(keyword);
+
+          if (response.error) {
+            renderMessage("error", response.error);
+            notify(response.error, "error");
+            return;
+          }
+
+          cachedList = response.list || [];
+          if (!cachedList.length) {
+            renderMessage("empty", "未找到匹配进程。");
+            return;
+          }
+
+          renderResults(cachedList);
+          secondaryInput.disabled = false;
+          secondaryInput.focus();
+        } catch (error) {
+          const message = normalizeError(error);
+          renderMessage("error", message);
+          notify(message, "error");
+        } finally {
+          togglePrimaryLoading(false);
+        }
+      }
+
+      function togglePrimaryLoading(isLoading) {
+        if (isLoading) {
+          primaryInput.classList.add("loading");
+        } else {
+          primaryInput.classList.remove("loading");
+        }
+      }
+
+      function renderResults(list) {
+        if (!Array.isArray(list) || !list.length) {
+          renderMessage("empty", "未找到匹配进程。");
+          return;
+        }
+
+        const fragments = [];
+        fragments.push(`<p class="process-search__summary">匹配进程数：${list.length}</p>`);
+        list.forEach((item, index) => {
+          fragments.push(
+            `<div class="process-search__item">
+              <div>
+                <p class="process-search__field"><span class="process-search__field-label">序号：</span>${index + 1}</p>
+                <p class="process-search__field"><span class="process-search__field-label">进程名：</span>${escapeHtml(item.Name) || "N/A"}</p>
+                <p class="process-search__field"><span class="process-search__field-label">ID：</span>${escapeHtml(item.Id)}</p>
+                <p class="process-search__field"><span class="process-search__field-label">完整名称：</span>${escapeHtml(item.ProcessName) || "N/A"}</p>
+                <p class="process-search__field"><span class="process-search__field-label">启动时间：</span>${escapeHtml(item.StartTime) || "N/A"}</p>
+                <p class="process-search__field process-search__field--mono"><span class="process-search__field-label">路径：</span>${escapeHtml(item.Path) || "N/A"}</p>
+                <p class="process-search__field process-search__field--mono"><span class="process-search__field-label">命令行：</span>${escapeHtml(item.CommandLine) || "N/A"}</p>
+              </div>
+              <div class="process-search__actions">
+                <button class="process-search__kill-button" data-pid="${escapeHtml(item.Id)}" data-name="${escapeHtml(item.Name)}">结束进程</button>
+              </div>
+            </div>`
+          );
+        });
+
+        resultsBox.innerHTML = fragments.join("");
+        bindKillEvents();
+      }
+
+      function renderMessage(type, message) {
+        let className = "process-search__message";
+        if (type === "error") {
+          className += " process-search__message--error";
+        } else if (type === "info") {
+          className += " process-search__message--info";
+        }
+        resultsBox.innerHTML = `<p class="${className}">${escapeHtml(message)}</p>`;
+      }
+
+      async function fetchProcesses(keyword) {
+        const escapedSingle = keyword.replace(/'/g, "''");
+        if (!quick || typeof quick.runPowerShell !== "function") {
+          return { error: "quickcommand 接口不可用，无法查询进程。" };
+        }
+        const psScript = `
+try {
+  $ProgressPreference = 'SilentlyContinue'
+  $keyword = '${escapedSingle}'
+  $keyword = $keyword.Trim()
+  $processes = Get-Process -ErrorAction Stop
+  if (-not [string]::IsNullOrWhiteSpace($keyword)) {
+    $regex = [regex]::Escape($keyword)
+    $processes = $processes | Where-Object {
+      $_.Name -match $regex -or $_.ProcessName -match $regex
+    }
+  }
+
+  if (-not $processes -or $processes.Count -eq 0) {
+    [PSCustomObject]@{ empty = $true } | ConvertTo-Json -Depth 4
+    return
+  }
+
+  $processes = $processes | Sort-Object Name, Id
+  $result = @()
+
+  foreach ($proc in $processes) {
+    $cim = Get-CimInstance -ClassName Win32_Process -Filter "ProcessId = $($proc.Id)" -ErrorAction SilentlyContinue
+    try { $start = $proc.StartTime.ToString("yyyy-MM-dd HH:mm:ss") } catch { $start = "N/A" }
+    try { $pathValue = $proc.Path } catch { $pathValue = $null }
+    if (-not $pathValue -and $cim -and $cim.ExecutablePath) { $pathValue = $cim.ExecutablePath }
+    if (-not $pathValue) { $pathValue = "N/A" }
+    $commandLine = if ($cim -and $cim.CommandLine) { $cim.CommandLine } else { "N/A" }
+
+    $result += [PSCustomObject]@{
+      Name = $proc.Name
+      Id = $proc.Id
+      ProcessName = $proc.ProcessName
+      StartTime = $start
+      Path = $pathValue
+      CommandLine = $commandLine
+    }
+  }
+
+  $result | ConvertTo-Json -Depth 4
+} catch {
+  $message = $_.Exception.Message
+  if (-not $message) { $message = "未能获取进程信息" }
+  $message = $message -replace "\`r", " "
+  $message = $message -replace "\`n", " "
+  [PSCustomObject]@{ error = $message } | ConvertTo-Json -Depth 4
+}
+`;
+        const raw = await quick.runPowerShell(psScript);
+        const cleaned = typeof raw === "string" ? raw.trim() : String(raw || "").trim();
+        let parsed;
+        try {
+          parsed = JSON.parse(cleaned);
+        } catch {
+          return { error: "PowerShell 输出解析失败。" };
+        }
+
+        if (Array.isArray(parsed)) {
+          return { list: parsed };
+        }
+        if (parsed && typeof parsed === "object") {
+          if (parsed.error) {
+            return { error: parsed.error };
+          }
+          if (parsed.empty) {
+            return { list: [] };
+          }
+          return { list: [parsed] };
+        }
+        return { list: [] };
+      }
+
+      function escapeHtml(value) {
+        if (value === undefined || value === null) {
+          return "";
+        }
+        return String(value)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function normalizeError(err) {
+        if (!err) {
+          return "未知错误";
+        }
+        if (typeof err === "string") {
+          return err;
+        }
+        if (err.message) {
+          return err.message;
+        }
+        try {
+          return JSON.stringify(err);
+        } catch {
+          return String(err);
+        }
+      }
+
+      async function killProcess(pid, name, button) {
+        if (!quick || typeof quick.runPowerShell !== "function") {
+          notify("当前环境不支持结束进程操作。", "warning");
+          return;
+        }
+        const psKill = `
+try {
+  $process = Get-Process -Id ${pid} -ErrorAction Stop
+  Stop-Process -Id ${pid} -Force -ErrorAction Stop
+  "SUCCESS"
+} catch {
+  $_.Exception.Message
+}
+`;
+        button.disabled = true;
+        button.textContent = "结束中...";
+        try {
+          const result = await quick.runPowerShell(psKill);
+          const trimmed = (result || "").trim();
+          if (trimmed === "SUCCESS") {
+            notify(`已结束进程 ${name || pid}`, "success");
+            cachedList = cachedList.filter((item) => String(item.Id) !== String(pid));
+            if (!cachedList.length) {
+              secondaryInput.value = "";
+              currentFilter = "";
+              secondaryInput.disabled = true;
+              renderMessage("empty", "未找到匹配进程。");
+            } else {
+              renderResults(applySecondaryFilter());
+            }
+          } else {
+            notify(trimmed || "结束进程失败", "error");
+            button.disabled = false;
+            button.textContent = "结束进程";
+          }
+        } catch (err) {
+          notify(`结束进程失败：${normalizeError(err)}`, "error");
+          button.disabled = false;
+          button.textContent = "结束进程";
+        }
+      }
+
+      function bindKillEvents() {
+        const buttons = resultsBox.querySelectorAll(".process-search__kill-button");
+        buttons.forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const pid = btn.getAttribute("data-pid");
+            const name = btn.getAttribute("data-name");
+            if (!pid) {
+              notify("未获取到进程 PID。", "error");
+              return;
+            }
+            killProcess(pid, name, btn);
+          });
+        });
+      }
+
+      function applySecondaryFilter(sourceList = cachedList) {
+        if (!Array.isArray(sourceList)) {
+          return [];
+        }
+        if (!currentFilter) {
+          return sourceList.slice();
+        }
+        const terms = currentFilter.split(/\s+/).filter(Boolean);
+        if (!terms.length) {
+          return sourceList.slice();
+        }
+        return sourceList.filter((item) => {
+          const combined = `${item.Path || ""} ${item.CommandLine || ""}`.toLowerCase();
+          return terms.every((term) => combined.includes(term));
+        });
+      }
+
+      function notify(message, type) {
+        const text = message || "";
+        if (quick && typeof quick.showMessageBox === "function") {
+          try {
+            quick.showMessageBox(text, type || "info", 2000);
+          } catch (err) {
+            console.warn("quickcommand.showMessageBox 调用失败:", err);
+          }
+        } else {
+          console.log(`[${type || "info"}] ${text}`);
+        }
+      }
+
+      function setWindowHeight(height) {
+        //const target = clampHeightNumber(height);
+        const target = Math.min(Math.max(Number(height) || TARGET_HEIGHT, 360), 960);
+        if (heightSlider && Number(heightSlider.value) !== target) {
+          heightSlider.value = String(target);
+        }
+        if (heightValue) {
+          heightValue.textContent = `${target}px`;
+        }
+        if (utoolsApi && typeof utoolsApi.setExpendHeight === "function") {
+          try {
+            utoolsApi.setExpendHeight(target);
+            document.documentElement.style.setProperty('--height', `${target}px`);
+          } catch (err) {
+            console.warn("utools.setExpendHeight 调整高度失败:", err);
+          }
+        }
+      }
+      primaryInput.focus();
+    })();
+  </script>
+</body>
+
+</html>

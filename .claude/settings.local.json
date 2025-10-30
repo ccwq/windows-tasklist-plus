@@ -1,0 +1,20 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__chrome-mcp-server__chrome_navigate",
+      "mcp__chrome-mcp-server__chrome_get_web_content",
+      "mcp__chrome-mcp-server__chrome_get_interactive_elements",
+      "mcp__chrome-mcp-server__chrome_fill_or_select",
+      "mcp__chrome-mcp-server__chrome_click_element",
+      "mcp__chrome-mcp-server__chrome_screenshot",
+      "mcp__chrome-mcp-server__chrome_navigate",
+      "mcp__chrome-mcp-server__chrome_get_web_content",
+      "Bash(git init:*)",
+      "Bash(git add:*)"
+    ]
+  },
+  "enableAllProjectMcpServers": true,
+  "enabledMcpjsonServers": [
+    "chrome-mcp-server"
+  ]
+}
